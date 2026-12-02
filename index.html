@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Карточки — Основы государственного строя Республики Беларусь</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red: #d22730;
+    --red-dark: #a81b23;
+    --green: #00966e;
+    --ink: #0f172a;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    min-height: 100vh;
+    background: #0b1220;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(210, 39, 48, .28), transparent 45%),
+      radial-gradient(circle at 88% 92%, rgba(0, 150, 110, .28), transparent 45%);
+    background-attachment: fixed;
+    color: #e2e8f0;
+    padding: 28px 16px 44px;
+  }
+
+  .wrap { width: 100%; max-width: 860px; margin: 0 auto; }
+
+  h1 {
+    font-size: clamp(1.1rem, 3.4vw, 1.55rem);
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+    letter-spacing: -.01em;
+  }
+
+  .sub {
+    text-align: center;
+    color: #94a3b8;
+    font-size: .84rem;
+    margin-top: 9px;
+  }
+
+  /* ── Прогресс ── */
+  .progress {
+    height: 6px;
+    background: rgba(255, 255, 255, .08);
+    border-radius: 99px;
+    margin: 22px 0 18px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--red), var(--green));
+    border-radius: 99px;
+    transition: width .35s ease;
+  }
+
+  /* ── Сцена / карточка ── */
+  .stage {
+    perspective: 1800px;
+    height: clamp(430px, 64vh, 620px);
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform .55s cubic-bezier(.4, .2, .2, 1);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+
+  .face {
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 22px 18px;
+    overflow: hidden;
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 28px 60px -22px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .07);
+  }
+
+  .face.back {
+    transform: rotateY(180deg);
+    background: linear-gradient(160deg, #ffffff 0%, #f3fbf8 100%);
+  }
+  .face.back::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 5px;
+    background: linear-gradient(180deg, var(--green), #34d399);
+  }
+
+  .badge {
+    align-self: flex-start;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-radius: 99px;
+    background: #fde8ea;
+    color: #b31b26;
+    flex-shrink: 0;
+  }
+  .badge.green { background: #e3f7ef; color: #00724f; }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 16px;
+    padding-right: 6px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-track { background: transparent; }
+  .content::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+
+  .content.anim { animation: pop .28s ease; }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(7px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  #qText {
+    font-size: clamp(1.02rem, 2.7vw, 1.32rem);
+    font-weight: 650;
+    line-height: 1.45;
+    color: #101a2b;
+  }
+
+  .answer ul { list-style: none; padding: 0; margin: 0; }
+  .answer li {
+    position: relative;
+    padding-left: 20px;
+    margin-bottom: 11px;
+    font-size: .93rem;
+    line-height: 1.52;
+    color: #1e293b;
+  }
+  .answer li:last-child { margin-bottom: 0; }
+  .answer li::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: .62em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+
+  .answer p { font-size: .98rem; line-height: 1.55; color: #1e293b; }
+  .answer .hl {
+    font-weight: 800;
+    font-size: 1.2rem;
+    color: var(--red-dark);
+    line-height: 1.4;
+  }
+
+  .hint {
+    font-size: .73rem;
+    color: #94a3b8;
+    text-align: center;
+    margin-top: 14px;
+    flex-shrink: 0;
+  }
+
+  /* ── Кнопки ── */
+  .controls { display: flex; gap: 10px; margin-top: 20px; }
+  .controls.secondary {
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 12px;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 14px;
+    padding: 13px 20px;
+    font-size: .93rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform .12s, background .2s, box-shadow .2s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.96); }
+
+  .btn.primary {
+    flex: 1;
+    background: linear-gradient(135deg, var(--red), var(--red-dark));
+    color: #fff;
+    box-shadow: 0 10px 26px -12px rgba(210, 39, 48, .95);
+  }
+  .btn.primary:hover { box-shadow: 0 12px 30px -10px rgba(210, 39, 48, 1); }
+
+  .btn.ghost {
+    background: rgba(255, 255, 255, .07);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, .11);
+  }
+  .btn.ghost:hover { background: rgba(255, 255, 255, .13); }
+
+  .btn.small {
+    padding: 8px 15px;
+    font-size: .8rem;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .06);
+    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, .1);
+  }
+  .btn.small:hover { background: rgba(255, 255, 255, .12); }
+
+  .counter {
+    font-size: .84rem;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .foot {
+    text-align: center;
+    font-size: .74rem;
+    color: #64748b;
+    margin-top: 24px;
+    line-height: 1.6;
+  }
+
+  @media (max-width: 540px) {
+    body { padding: 20px 12px 36px; }
+    .face { padding: 20px 17px 15px; border-radius: 18px; }
+    .btn { padding: 12px 13px; font-size: .84rem; }
+    .stage { height: clamp(430px, 68vh, 600px); }
+    .answer li { font-size: .88rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Основы государственного строя Республики Беларусь</h1>
+  <p class="sub">Карточки для подготовки к семинару-коллоквиуму · 25 вопросов</p>
+
+  <div class="progress"><div class="progress-bar" id="bar"></div></div>
+
+  <div class="stage" id="stage">
+    <div class="card" id="card">
+      <div class="face front">
+        <span class="badge" id="badge">Вопрос 1</span>
+        <div class="content" id="qText"></div>
+        <div class="hint">Нажмите на карточку, чтобы увидеть ответ</div>
+      </div>
+      <div class="face back">
+        <span class="badge green">Ответ</span>
+        <div class="content answer" id="aText"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn ghost" id="prev">← Назад</button>
+    <button class="btn primary" id="flip">Показать ответ</button>
+    <button class="btn ghost" id="next">Вперёд →</button>
+  </div>
+
+  <div class="controls secondary">
+    <button class="btn small" id="shuffle">🔀 Перемешать</button>
+    <span class="counter" id="counter">1 / 25</span>
+    <button class="btn small" id="reset">↺ Сначала</button>
+  </div>
+
+  <p class="foot">Клавиши: ← → — листать · Пробел — перевернуть карточку<br>На телефоне: смахивайте карточку влево/вправо</p>
+</div>
+
+<script>
+const cards = [
+  {
+    n: 1,
+    q: 'Назовите дату принятия Конституции Республики Беларусь.',
+    a: '<p class="hl">15 марта 1994 г.</p>'
+  },
+  {
+    n: 2,
+    q: 'Как называется парламент Беларуси?',
+    a: '<p>Национальное собрание Республики Беларусь.</p>'
+  },
+  {
+    n: 3,
+    q: 'Как называется нижняя палата парламента Беларуси?',
+    a: '<p>Палата представителей.</p>'
+  },
+  {
+    n: 4,
+    q: 'Как называется верхняя палата парламента Беларуси?',
+    a: '<p>Совет Республики.</p>'
+  },
+  {
+    n: 5,
+    q: 'Как называется правительство Республики Беларусь?',
+    a: '<p>Совет Министров Республики Беларусь (с 1996 г.).</p>' +
+       '<ul style="margin-top:10px">' +
+       '<li>Ранее: Совет Министров (1991–1994)</li>' +
+       '<li>Кабинет Министров (1994–1996)</li>' +
+       '</ul>'
+  },
+  {
+    n: 6,
+    q: 'В каком году прошли первые президентские выборы в Беларуси?',
+    a: '<p>В 1994 г.:</p><ul style="margin-top:10px">' +
+       '<li>1 тур — 23 июня</li>' +
+       '<li>2 тур — 10 июля</li>' +
+       '</ul>'
+  },
+  {
+    n: 7,
+    q: 'Сколько человек входит в состав Палаты представителей?',
+    a: '<p><b>110 депутатов.</b></p>'
+  },
+  {
+    n: 8,
+    q: 'Сколько человек входит в Совет Республики?',
+    a: '<p><b>64 члена:</b></p><ul style="margin-top:10px">' +
+       '<li>по 8 от каждой области и г. Минска (избираются на заседаниях депутатов местных Советов базового уровня)</li>' +
+       '<li>8 назначает Президент</li>' +
+       '</ul>'
+  },
+  {
+    n: 9,
+    q: 'На какой срок избирается Президент Республики Беларусь?',
+    a: '<p><b>На 5 лет.</b></p><p style="margin-top:10px">Одно и то же лицо может быть Президентом не более двух сроков.</p>'
+  },
+  {
+    n: 10,
+    q: 'Назовите особенности статуса Президента Республики Беларусь.',
+    a: '<ul>' +
+       '<li>Глава государства, гарант Конституции, прав и свобод человека и гражданина.</li>' +
+       '<li>Олицетворяет единство народа, гарантирует реализацию основных направлений внутренней и внешней политики, представляет страну в отношениях с другими государствами и международными организациями.</li>' +
+       '<li>Принимает меры по охране суверенитета, национальной безопасности и территориальной целостности, обеспечивает политическую и экономическую стабильность, преемственность и взаимодействие органов власти, осуществляет посредничество между ними.</li>' +
+       '<li>Неприкосновенен, его честь и достоинство охраняются законом.</li>' +
+       '</ul>'
+  },
+  {
+    n: 11,
+    q: 'Назовите функции Президента как Главнокомандующего.',
+    a: '<ul>' +
+       '<li>Является Главнокомандующим Вооружёнными Силами.</li>' +
+       '<li>Формирует и возглавляет Совет Безопасности, назначает и освобождает Государственного секретаря Совета Безопасности.</li>' +
+       '<li>Назначает и освобождает высшее командование Вооружённых Сил.</li>' +
+       '<li>При военной угрозе или нападении вводит военное положение, объявляет полную или частичную мобилизацию.</li>' +
+       '<li>Вводит чрезвычайное положение (стихийные бедствия, катастрофы, попытки насильственного изменения конституционного строя, вооружённый мятеж, массовые беспорядки с насилием и т. п.).</li>' +
+       '</ul>'
+  },
+  {
+    n: 12,
+    q: 'Назовите функции Президента по взаимодействию с законодательной властью.',
+    a: '<ul>' +
+       '<li>Назначает очередные и внеочередные выборы в Палату представителей, Совет Республики и местные представительные органы.</li>' +
+       '<li>Распускает палаты Парламента в случаях и порядке, предусмотренных Конституцией.</li>' +
+       '<li>Обращается с ежегодными посланиями к Парламенту, вправе участвовать в его работе и выступать перед ним в любое время.</li>' +
+       '<li>Назначает представителей Президента в Парламенте.</li>' +
+       '<li>Подписывает законы, вправе вернуть закон или его положения со своими возражениями в Палату представителей.</li>' +
+       '</ul>'
+  },
+  {
+    n: 13,
+    q: 'Назовите функции Президента по взаимодействию с исполнительной властью.',
+    a: '<ul>' +
+       '<li>С предварительного согласия Палаты представителей назначает Премьер-министра.</li>' +
+       '<li>Определяет структуру Правительства, назначает и освобождает заместителей Премьер-министра, министров и других членов Правительства, принимает решение об отставке Правительства или его членов.</li>' +
+       '<li>Вправе председательствовать на заседаниях Правительства.</li>' +
+       '<li>Вправе отменять акты Правительства.</li>' +
+       '</ul>'
+  },
+  {
+    n: 14,
+    q: 'Назовите функции Президента по взаимодействию с судебной властью.',
+    a: '<ul>' +
+       '<li>Вносит во Всебелорусское народное собрание предложения об избрании и освобождении Председателя, заместителя и судей Конституционного Суда, Председателя, заместителя и судей Верховного Суда.</li>' +
+       '<li>Вносит предложения об избрании и освобождении Председателя и членов Центральной избирательной комиссии.</li>' +
+       '<li>С предварительного согласия Совета Республики назначает Генерального прокурора, Председателя Комитета государственного контроля, Председателя и членов Правления Национального банка.</li>' +
+       '</ul>'
+  },
+  {
+    n: 15,
+    q: 'Назовите функции Палаты представителей.',
+    a: '<ul>' +
+       '<li>Рассматривает проекты законов о внесении изменений и дополнений в Конституцию и иные законы (ратификация и денонсация международных договоров, гражданство, налоги, суды, уголовная ответственность, амнистия, война и мир, ЧП и военное положение и др.).</li>' +
+       '<li>Рассматривает проекты законов о республиканском бюджете и отчёте о его исполнении.</li>' +
+       '<li>Назначает выборы Президента.</li>' +
+       '<li>Даёт предварительное согласие на назначение Премьер-министра.</li>' +
+       '<li>Заслушивает программу деятельности Правительства, одобряет или отклоняет её (повторное отклонение означает вотум недоверия).</li>' +
+       '<li>Ежегодно заслушивает Генерального прокурора, Председателя Комитета госконтроля и Председателя Правления Нацбанка.</li>' +
+       '<li>Рассматривает вопрос о доверии Правительству по инициативе Премьер-министра.</li>' +
+       '<li>Выражает вотум недоверия Правительству по инициативе не менее 1/3 депутатов (не в течение года после одобрения программы).</li>' +
+       '<li>Принимает отставку Президента.</li>' +
+       '<li>Отменяет распоряжения Председателя Палаты представителей.</li>' +
+       '</ul>'
+  },
+  {
+    n: 16,
+    q: 'Назовите функции Совета Республики.',
+    a: '<ul>' +
+       '<li>Одобряет или отклоняет принятые Палатой представителей законопроекты (в т. ч. о внесении изменений в Конституцию).</li>' +
+       '<li>Даёт предварительное согласие Президенту на назначение и освобождение Генерального прокурора, Председателя Комитета госконтроля, Председателя и членов Правления Нацбанка.</li>' +
+       '<li>Ежегодно заслушивает информацию этих должностных лиц о результатах деятельности.</li>' +
+       '<li>Анализирует деятельность местных Советов депутатов, развивает местное самоуправление, отменяет решения местных Советов, не соответствующие законодательству.</li>' +
+       '<li>Решает вопрос о роспуске местного Совета при систематическом или грубом нарушении законодательства.</li>' +
+       '<li>Рассматривает указы Президента о ЧП, военном положении, мобилизации и не позднее трёх дней принимает по ним решение.</li>' +
+       '</ul>'
+  },
+  {
+    n: 17,
+    q: 'Кто входит в состав Правительства Республики Беларусь?',
+    a: '<ul>' +
+       '<li>Премьер-министр.</li>' +
+       '<li>Заместители Премьер-министра.</li>' +
+       '<li>Министры.</li>' +
+       '<li>Председатели государственных комитетов, подчинённых Совету Министров.</li>' +
+       '<li>Руководитель Аппарата Совета Министров.</li>' +
+       '<li>Руководители других государственных органов и организаций по решениям Президента.</li>' +
+       '</ul>'
+  },
+  {
+    n: 18,
+    q: 'Назовите функции Премьер-министра.',
+    a: '<ul>' +
+       '<li>Непосредственно руководит деятельностью Правительства и несёт персональную ответственность за его работу.</li>' +
+       '<li>Подписывает постановления Правительства.</li>' +
+       '<li>В двухмесячный срок после назначения представляет Парламенту программу деятельности Правительства (при отклонении — повторную в течение двух месяцев).</li>' +
+       '<li>Информирует Президента об основных направлениях деятельности Правительства и его важнейших решениях.</li>' +
+       '<li>Выполняет другие функции, связанные с организацией и деятельностью Правительства.</li>' +
+       '</ul>'
+  },
+  {
+    n: 19,
+    q: 'Назовите основные функции правительства Республики Беларусь.',
+    a: '<ul>' +
+       '<li>Руководит системой подчинённых органов государственного управления и других органов исполнительной власти.</li>' +
+       '<li>Разрабатывает основные направления внутренней и внешней политики и принимает меры по их реализации.</li>' +
+       '<li>Разрабатывает и представляет Президенту для внесения в Парламент проект республиканского бюджета и отчёт о его исполнении.</li>' +
+       '<li>Обеспечивает единую экономическую, финансовую, кредитную и денежную политику, а также государственную политику в области науки, культуры, образования, здравоохранения, экологии, социального обеспечения и оплаты труда.</li>' +
+       '<li>Принимает меры по обеспечению прав и свобод граждан, защите интересов государства, национальной безопасности и обороноспособности, охране собственности и общественного порядка, борьбе с преступностью.</li>' +
+       '<li>Выступает от имени собственника в отношении государственного имущества, организует управление госсобственностью.</li>' +
+       '<li>Обеспечивает исполнение Конституции, законов, декретов, указов и распоряжений Президента.</li>' +
+       '<li>Отменяет акты министерств и иных республиканских органов государственного управления.</li>' +
+       '<li>Осуществляет иные полномочия, возложенные Конституцией, законами и актами Президента.</li>' +
+       '</ul>'
+  },
+  {
+    n: 20,
+    q: 'Кто входит в состав (является делегатами) Всебелорусского народного собрания?',
+    a: '<ul>' +
+       '<li>Президент Республики Беларусь.</li>' +
+       '<li>Президент, прекративший исполнение полномочий в связи с истечением срока или досрочно в случае отставки.</li>' +
+       '<li>Представители законодательной, исполнительной и судебной власти.</li>' +
+       '<li>Представители местных Советов депутатов.</li>' +
+       '<li>Представители гражданского общества.</li>' +
+       '</ul>'
+  },
+  {
+    n: 21,
+    q: 'Какова предельная численность Всебелорусского народного собрания?',
+    a: '<p><b>1200 человек</b> (срок полномочий — 5 лет).</p>'
+  },
+  {
+    n: 22,
+    q: 'Назовите функции Всебелорусского народного собрания.',
+    a: '<ul>' +
+       '<li>Утверждает основные направления внутренней и внешней политики, военную доктрину, концепцию национальной безопасности.</li>' +
+       '<li>Утверждает программы социально-экономического развития и заслушивает Премьер-министра об их выполнении.</li>' +
+       '<li>Предлагает изменения и дополнения в Конституцию и проведение республиканских референдумов.</li>' +
+       '<li>Вправе рассматривать вопрос о легитимности выборов.</li>' +
+       '<li>Решает вопрос о смещении Президента при систематическом или грубом нарушении Конституции, государственной измене или ином тяжком преступлении.</li>' +
+       '<li>Вправе ввести чрезвычайное или военное положение, в т. ч. при бездействии Президента.</li>' +
+       '<li>По предложению Президента (согласованному с Президиумом ВНС) избирает и освобождает: Председателя, заместителя и судей Конституционного Суда; Председателя, заместителей и судей Верховного Суда; Председателя и членов ЦИК.</li>' +
+       '<li>По предложению Президента решает вопрос о направлении военнослужащих и иных лиц за пределы страны для коллективной безопасности и поддержания мира.</li>' +
+       '<li>Устанавливает государственные праздники и праздничные дни.</li>' +
+       '<li>Награждает Президента государственными наградами, предлагает лиц для награждения.</li>' +
+       '<li>Даёт обязательные для исполнения поручения госорганам и должностным лицам, получает от них информацию, осуществляет иные полномочия по Конституции и закону.</li>' +
+       '</ul>'
+  },
+  {
+    n: 23,
+    q: 'Какие суды составляют систему судов общей юрисдикции в Беларуси?',
+    a: '<ul>' +
+       '<li>Верховный Суд.</li>' +
+       '<li>Областные (Минский городской) суды.</li>' +
+       '<li>Районные (городские) суды.</li>' +
+       '<li>Экономические суды областей (г. Минска) — указаны в схеме судебной системы в составе общей юрисдикции.</li>' +
+       '</ul>'
+  },
+  {
+    n: 24,
+    q: 'Назовите функции Верховного Суда.',
+    a: '<ul>' +
+       '<li>Рассматривает дела как суд первой инстанции, а также жалобы на постановления судов общей юрисдикции.</li>' +
+       '<li>Изучает и обобщает судебную практику, изучает деятельность судов общей юрисдикции.</li>' +
+       '<li>Осуществляет контроль за законностью и обоснованностью судебных постановлений.</li>' +
+       '</ul>'
+  },
+  {
+    n: 25,
+    q: 'Назовите функции Конституционного Суда Республики Беларусь.',
+    a: '<ul>' +
+       '<li>Осуществляет контроль за конституционностью нормативных правовых актов в государстве.</li>' +
+       '<li>Даёт заключения о соответствии Конституции законов, декретов и указов Президента, постановлений Правительства, актов Всебелорусского народного собрания, международных договоров.</li>' +
+       '<li>Даёт заключение о нарушениях Конституции при проведении выборов Президента, выборах депутатов и референдума.</li>' +
+       '<li>Рассматривает обращения граждан о конституционности законов, применённых в конкретном деле.</li>' +
+       '<li>Ежегодно направляет Президенту и палатам Парламента послание о состоянии конституционной законности в стране.</li>' +
+       '</ul>'
+  }
+];
+
+/* ── Состояние ── */
+const total = cards.length;
+const originalOrder = cards.map((_, i) => i);
+let order = originalOrder.slice();
+let pos = 0;
+let flipped = false;
+
+/* ── Элементы ── */
+const stage = document.getElementById('stage');
+const cardEl = document.getElementById('card');
+const badgeEl = document.getElementById('badge');
+const qEl = document.getElementById('qText');
+const aEl = document.getElementById('aText');
+const barEl = document.getElementById('bar');
+const counterEl = document.getElementById('counter');
+const flipBtn = document.getElementById('flip');
+
+/* ── Отрисовка ── */
+function animate(el) {
+  el.classList.remove('anim');
+  void el.offsetWidth;   // перезапуск анимации
+  el.classList.add('anim');
+}
+
+function render() {
+  const card = cards[order[pos]];
+  badgeEl.textContent = 'Вопрос ' + card.n;
+  qEl.innerHTML = card.q;
+  aEl.innerHTML = card.a;
+  qEl.scrollTop = 0;
+  aEl.scrollTop = 0;
+  animate(qEl);
+  animate(aEl);
+}
+
+function updateMeta() {
+  counterEl.textContent = (pos + 1) + ' / ' + total;
+  barEl.style.width = ((pos + 1) / total * 100) + '%';
+}
+
+function setFlipped(value) {
+  flipped = value;
+  cardEl.classList.toggle('flipped', flipped);
+  flipBtn.textContent = flipped ? 'Показать вопрос' : 'Показать ответ';
+  flipBtn.setAttribute('aria-pressed', String(flipped));
+}
+
+function go(delta) {
+  pos = (pos + delta + total) % total;
+  setFlipped(false);
+  render();
+  updateMeta();
+}
+
+/* ── Кнопки ── */
+document.getElementById('prev').addEventListener('click', () => go(-1));
+document.getElementById('next').addEventListener('click', () => go(1));
+flipBtn.addEventListener('click', () => setFlipped(!flipped));
+
+document.getElementById('shuffle').addEventListener('click', () => {
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  pos = 0;
+  setFlipped(false);
+  render();
+  updateMeta();
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+  order = originalOrder.slice();
+  pos = 0;
+  setFlipped(false);
+  render();
+  updateMeta();
+});
+
+/* ── Клик по карточке (переворот) ── */
+let suppressClick = false;
+
+cardEl.addEventListener('click', () => {
+  if (suppressClick) { suppressClick = false; return; }
+  if ((window.getSelection() || '').toString().length) return;  // не мешать выделению текста
+  setFlipped(!flipped);
+});
+
+/* ── Клавиатура ── */
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    go(-1);
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    go(1);
+  } else if (e.key === ' ' || e.key === 'Spacebar') {
+    e.preventDefault();
+    setFlipped(!flipped);
+  }
+});
+
+/* ── Свайпы ── */
+let startX = 0, startY = 0, tracking = false;
+
+stage.addEventListener('touchstart', (e) => {
+  const t = e.changedTouches[0];
+  startX = t.clientX;
+  startY = t.clientY;
+  tracking = true;
+}, { passive: true });
+
+stage.addEventListener('touchend', (e) => {
+  if (!tracking) return;
+  tracking = false;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - startX;
+  const dy = t.clientY - startY;
+
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    suppressClick = true;
+    go(dx < 0 ? 1 : -1);
+  }
+}, { passive: true });
+
+/* ── Старт ── */
+render();
+updateMeta();
+setFlipped(false);
+</script>
+</body>
+</html>
